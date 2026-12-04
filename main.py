@@ -8,11 +8,11 @@ from database.db import init_db
 def main():
 
     init_db()
-
     tracker = ActiveTimeTracker()
+    last_print = 0.0
 
     try:
-        last_print = 0.0
+
         while True:
             info = get_active_window()
             tracker.tick(info)
@@ -28,9 +28,10 @@ def main():
             time.sleep(config.POLL_INTERVAL)
 
     except KeyboardInterrupt:
-        print("\nstopped. финальные значения:")
-        for k, v in tracker.get_all().items():
-            print(f"  {format_duration(v)}  {k}")
+        print("\nОстановка...")
+    finally:
+        tracker.force_save()
+        print("Финальные значения сохранены в базу данных.")
 
 if __name__ == '__main__':
     main()
