@@ -1,3 +1,14 @@
+from pathlib import Path
+
+# для db
+BASE_DIR = Path(__file__).resolve().parent
+DATABASE_DIR = BASE_DIR / "database"
+
+DB_PATH = DATABASE_DIR / "timestopper.db"
+
+DATABASE_URL = f"sqlite:///{DB_PATH.as_posix()}"
+
+# для скрипта трекера
 BROWSER_PROCESSES = ['chrome.exe', 'msedge.exe','MicrosoftEdge.exe','browser.exe','firefox.exe',
                         'opera.exe','brave.exe','vivaldi.exe','tor.exe','iexplore.exe','safari.exe']
 POLL_INTERVAL = 1

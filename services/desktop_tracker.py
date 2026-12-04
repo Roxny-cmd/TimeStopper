@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from typing import Optional
 from urllib.parse import urlparse
 
-import win32con
 import win32gui, win32process
 import psutil
 import uiautomation as auto
@@ -26,7 +25,7 @@ URL_PATTERN = re.compile(config.REGULAR_FOR_URL)
 def is_browser(proc_name: str) -> bool:
     return proc_name.lower() in config.BROWSER_PROCESSES
 
-def extract_doamin(url: str) -> Optional[str]:
+def extract_domain(url: str) -> Optional[str]:
     if '://' not in url:
         url = 'http://' + url
     host = urlparse(url).hostname
@@ -47,7 +46,7 @@ def find_domain(hwnd: int) -> Optional[str]:
         except Exception:
             continue
         if value and URL_PATTERN.match(value):
-            return extract_doamin(value)
+            return extract_domain(value)
     return None
 
 def get_active_window() -> Optional[WindowInfo]:
