@@ -1,6 +1,5 @@
 from pathlib import Path
 
-# для db
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE_DIR = BASE_DIR / "database"
 
