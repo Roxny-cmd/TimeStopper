@@ -15,7 +15,6 @@ def init_db():
 def get_session():
     return SessionLocal()
 
-
 def sync_daily_usage(app_identifier: str, display_name: str, total_seconds: float, target_date: date, user_id: int = 1):
     if total_seconds <= 0:
         return

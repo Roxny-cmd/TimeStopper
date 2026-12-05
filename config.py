@@ -1,6 +1,6 @@
 from pathlib import Path
 
-# для db
+#для db
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE_DIR = BASE_DIR / "database"
 
@@ -16,4 +16,4 @@ POLL_INTERVAL = 1.0
 REGULAR_FOR_URL = r'^(https?://)?([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(/.*)?$|^localhost(:\d+)?(/.*)?$'
 
 # для daily_reset
-IDLE_THRESHOLD    = 60   # секунд без ввода → считаем пользователя неактивным
+IDLE_THRESHOLD    = 60
