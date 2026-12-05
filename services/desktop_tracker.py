@@ -1,8 +1,10 @@
+import ctypes
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 from urllib.parse import urlparse
+from ctypes import wintypes
 
 import win32gui, win32process
 import psutil
@@ -17,8 +19,14 @@ class WindowInfo:
     title: str
     is_browser: bool
     domain: Optional[str]
+    url: Optional[str]
     timestamp: float
 
+class LASTINPUTINFO(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.UINT),
+        ("dwTime", wintypes.DWORD),
+    ]
 
 URL_PATTERN = re.compile(config.REGULAR_FOR_URL)
 
@@ -33,7 +41,7 @@ def extract_domain(url: str) -> Optional[str]:
         return None
     return host.removeprefix('www.')
 
-def find_domain(hwnd: int) -> Optional[str]:
+def find_url(hwnd: int) -> Optional[str]:
     window = auto.GetForegroundControl()
     if window is None:
         return None
@@ -49,21 +57,36 @@ def find_domain(hwnd: int) -> Optional[str]:
             return extract_domain(value)
     return None
 
+
+def get_idle_seconds() -> float:
+    lii = LASTINPUTINFO()
+    lii.cbSize = ctypes.sizeof(LASTINPUTINFO)
+
+    if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(lii)):
+        return 0.0
+
+    millis = ctypes.windll.kernel32.GetTickCount() - lii.dwTime
+    return millis / 1000.0
+
 def get_active_window() -> Optional[WindowInfo]:
 
     hwnd = win32gui.GetForegroundWindow()
     if not hwnd:
         return None
 
-    tid, pid = win32process.GetWindowThreadProcessId(hwnd)
+    _, pid = win32process.GetWindowThreadProcessId(hwnd)
 
     try:
         proc_name = psutil.Process(pid).name()
     except (psutil.NoSuchProcess, psutil.AccessDenied):
         return None
 
+    if proc_name.lower() in getattr(config, 'IGNORED_PROCESSES', set()):
+        return None
+
     browser = is_browser(proc_name)
-    domain = find_domain(hwnd) if browser else None
+    url = find_url(hwnd) if browser else None
+    domain = extract_domain(url) if url else None
 
 
     return WindowInfo(
@@ -71,6 +94,7 @@ def get_active_window() -> Optional[WindowInfo]:
         title=win32gui.GetWindowText(hwnd),
         is_browser=browser,
         domain=domain,
+        url=url,
         timestamp=time.time()
     )
 
