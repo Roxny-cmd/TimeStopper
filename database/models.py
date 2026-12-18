@@ -72,6 +72,14 @@ class DailyUsage(Base):
     date: Mapped[date] = mapped_column(Date)
     total_seconds: Mapped[int] = mapped_column(Integer, default=0)
 
+    __table_args__ = (
+        UniqueConstraint(
+            "tracked_app_id",
+            "date",
+            name="unique_app_date"
+        ),
+    )
+
 class Reward(Base):
     __tablename__ = "rewards"
 
@@ -133,3 +141,69 @@ class UserReward(Base):
         default=datetime.now
     )
     points_spent: Mapped[int] = mapped_column(Integer)
+
+
+class TrackingDay(Base):
+    """Отметка о том, что трекер действительно работал в этот день.
+
+    Нужна, чтобы не начислять баллы за день, который не наблюдался:
+    результат считается надёжным только при наличии такой записи.
+    """
+
+    __tablename__ = "tracking_days"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id")
+    )
+    date: Mapped[date] = mapped_column(Date)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=datetime.now
+    )
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=datetime.now
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "date",
+            name="unique_tracking_day"
+        ),
+    )
+
+
+class NotificationEvent(Base):
+    """Уже показанное уведомление о пороге лимита.
+
+    Уникальность (пользователь, приложение, дата, порог) не даёт
+    показывать одно и то же напоминание повторно.
+    """
+
+    __tablename__ = "notification_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id")
+    )
+    tracked_app_id: Mapped[int] = mapped_column(
+        ForeignKey("tracked_apps.id")
+    )
+    date: Mapped[date] = mapped_column(Date)
+    threshold_percent: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=datetime.now
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "tracked_app_id",
+            "date",
+            "threshold_percent",
+            name="unique_notification_event"
+        ),
+    )
