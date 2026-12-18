@@ -1,3 +1,7 @@
 sqlalchemy
 psutil~=7.2.2
 pywin32
+customtkinter
+matplotlib
+bcrypt
+plyer

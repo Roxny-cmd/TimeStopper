@@ -1,0 +1,246 @@
+import customtkinter as ctk
+from services.sessions import save_session, load_session, clear_session
+from database.db import get_user
+
+from ui.dashboard import Dashboard
+
+
+class MainWindow(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+
+        self.title("TimeQuest")
+        self.geometry("1450x900")
+        self.minsize(1150, 750)
+
+        ctk.set_appearance_mode("dark")
+
+        self.colors = {
+            "background": "#101027",
+            "sidebar": "#191936",
+            "panel": "#25254D",
+            "panel_light": "#303064",
+            "blue": "#4169F5",
+            "blue_hover": "#557BFF",
+            "purple": "#7655DB",
+            "white": "#F5F3FF",
+            "muted": "#B5B5DD",
+        }
+
+        self.current_user_id = None
+        self.sidebar = None
+        self.nav_buttons = {}
+
+        self.configure(fg_color=self.colors["background"])
+
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_columnconfigure(1, weight=0)
+        self.grid_rowconfigure(0, weight=1)
+
+        # Основная область
+        self.content = ctk.CTkFrame(
+            self,
+            fg_color="transparent",
+            corner_radius=0
+        )
+        self.content.grid(
+            row=0,
+            column=0,
+            sticky="nsew",
+            padx=(18, 10),
+            pady=15
+        )
+
+        saved_user_id = load_session()
+
+        if saved_user_id is not None and get_user(saved_user_id) is not None:
+            self.open_dashboard(saved_user_id)
+        else:
+            clear_session()
+            self.show_auth("login")
+
+    def create_sidebar(self):
+        self.sidebar = ctk.CTkFrame(
+            self,
+            width=225,
+            fg_color=self.colors["sidebar"],
+            corner_radius=0
+        )
+        self.sidebar.grid(
+            row=0,
+            column=1,
+            sticky="ns",
+            padx=(5, 15),
+            pady=15
+        )
+        self.sidebar.grid_propagate(False)
+
+        # Логотип
+        logo = ctk.CTkFrame(
+            self.sidebar,
+            fg_color="transparent"
+        )
+        logo.pack(fill="x", padx=16, pady=(25, 35))
+
+        ctk.CTkLabel(
+            logo,
+            text="TimeQuest",
+            font=("Consolas", 21, "bold"),
+            text_color=self.colors["white"]
+        ).pack(side="bottom")
+
+        # Навигация
+        self.nav_buttons = {}
+
+        pages = [
+            ("Главная"),
+            ("Отслеживание"),
+            ("Награды"),
+            ("Статистика"),
+            ("Настройки"),
+        ]
+
+        for page in pages:
+            button = ctk.CTkButton(
+                self.sidebar,
+                text=f"{page}",
+                height=58,
+                corner_radius=0,
+                font=("Consolas", 14, "bold"),
+                fg_color="transparent",
+                hover_color="#34345F",
+                text_color=self.colors["white"],
+                command=lambda p=page: self.show_page(p)
+            )
+            button.pack(fill="x", padx=13, pady=(0, 15))
+            self.nav_buttons[page] = button
+
+        # Нижняя часть
+        footer = ctk.CTkFrame(
+            self.sidebar,
+            fg_color="#22224B",
+            corner_radius=0
+        )
+        footer.pack(
+            side="bottom",
+            fill="x",
+            padx=13,
+            pady=16
+        )
+
+        ctk.CTkLabel(
+            footer,
+            text="✦  ✦  ✦",
+            font=("Consolas", 17),
+            text_color="#879BFF"
+        ).pack(pady=(15, 5))
+
+        ctk.CTkLabel(
+            footer,
+            text="КОНТРОЛИРУЙ\nСВОЁ ВРЕМЯ!",
+            font=("Consolas", 15, "bold"),
+            text_color="#D9D7FF",
+            justify="center"
+        ).pack(pady=(5, 18))
+
+        # Кнопка выхода
+        ctk.CTkButton(
+            self.sidebar,
+            text="Выйти\nиз аккаунта",
+            height=58,
+            corner_radius=0,
+            fg_color="#34345F",
+            hover_color="#51416F",
+            text_color=self.colors["white"],
+            font=("Consolas", 14, "bold"),
+            command=self.logout
+        ).pack(fill="x", padx=13, pady=(0, 15))
+
+    def show_page(self, page):
+        if self.current_user_id is None:
+            return
+
+        # Подсветка активной вкладки
+        for name, button in self.nav_buttons.items():
+            if name == page:
+                button.configure(
+                    fg_color=self.colors["blue"],
+                    hover_color=self.colors["blue_hover"]
+                )
+            else:
+                button.configure(
+                    fg_color="transparent",
+                    hover_color="#34345F"
+                )
+
+        # Удаляем предыдущую страницу
+        for widget in self.content.winfo_children():
+            widget.destroy()
+
+        if page == "Главная":
+            Dashboard(
+                self.content,
+                colors=self.colors,
+                user_id=self.current_user_id
+            )
+
+        else:
+            placeholder = ctk.CTkFrame(
+                self.content,
+                fg_color=self.colors["panel"],
+                corner_radius=22
+            )
+            placeholder.pack(fill="both", expand=True)
+
+            ctk.CTkLabel(
+                placeholder,
+                text=page,
+                font=("Consolas", 32, "bold"),
+                text_color=self.colors["white"]
+            ).pack(expand=True)
+
+    def show_auth(self, page):
+        # Сбрасываем текущего пользователя
+        self.current_user_id = None
+
+        # Удаляем старую страницу
+        for widget in self.content.winfo_children():
+            widget.destroy()
+
+        # Скрываем боковое меню
+        if self.sidebar is not None:
+            self.sidebar.grid_remove()
+
+        if page == "login":
+            from ui.login_view import LoginView
+
+            LoginView(
+                self.content,
+                on_success=self.open_dashboard,
+                on_switch=self.show_auth
+            )
+
+        elif page == "register":
+            from ui.register_view import RegisterView
+
+            RegisterView(
+                self.content,
+                on_success=self.open_dashboard,
+                on_switch=self.show_auth
+            )
+
+    def open_dashboard(self, user_id):
+        self.current_user_id = user_id
+
+        save_session(user_id)
+
+        if self.sidebar is None:
+            self.create_sidebar()
+        else:
+            self.sidebar.grid()
+
+        self.show_page("Главная")
+
+    def logout(self):
+        clear_session()
+        self.show_auth("login")
