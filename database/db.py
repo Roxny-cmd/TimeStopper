@@ -1,4 +1,4 @@
-"""Слой доступа к данным TimeQuest."""
+zz
 
 from datetime import date, datetime, timedelta
 from typing import Optional
