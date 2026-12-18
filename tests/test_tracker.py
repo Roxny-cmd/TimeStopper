@@ -1,4 +1,4 @@
-"""Тесты трекера и работы с приложениями (учёт времени)."""
+
 
 import unittest
 from datetime import date, datetime, timedelta
@@ -15,7 +15,7 @@ from services.desktop_tracker import WindowInfo
 
 
 class FakeClock:
-    """Управляемые часы для детерминированных тестов трекера."""
+
 
     def __init__(self, start_wall: datetime = datetime(2026, 12, 18, 12, 0, 0)):
         self.wall = start_wall
@@ -97,7 +97,6 @@ class ActiveWindowTests(unittest.TestCase):
 
 
 class TrackerTestCase(unittest.TestCase):
-    """Общая тестовая база: изолированная SQLite в памяти."""
 
     def setUp(self):
         self.engine = create_engine("sqlite://")
@@ -194,8 +193,6 @@ class TrackerTimeAccountingTests(TrackerTestCase):
             tracker = ActiveTimeTracker(idle_threshold=60, clock=clock)
             tracker.tick(WindowInfo("chrome.exe", "Chrome", 0.0))
 
-            # Монотонное время идёт на 10 секунд, а настенные часы
-            # перескочили на час вперёд.
             clock.mono += 10
             clock.wall = clock.wall.replace(hour=13)
             tracker.tick(WindowInfo("chrome.exe", "Chrome", 10.0))
