@@ -1,4 +1,3 @@
-
 import customtkinter as ctk
 from tkinter import messagebox, filedialog
 from pathlib import Path
@@ -23,27 +22,21 @@ class TrackingView(ctk.CTkFrame):
         self.colors = colors
         self.user_id = user_id
 
-        # Создаём трекер. Он загружает сегодняшнее время из базы.
         self.tracker = ActiveTimeTracker(user_id=user_id)
 
         self.running = True
         self.after_id = None
+
+        self.app_cards = {}
 
         self.pack(fill="both", expand=True)
 
         self.create_interface()
         self.update_tracking()
 
-    # ---------------------------------------------------------
-    # ИНТЕРФЕЙС
-    # ---------------------------------------------------------
-
     def create_interface(self):
 
-        header = ctk.CTkFrame(
-            self,
-            fg_color="transparent"
-        )
+        header = ctk.CTkFrame(self, fg_color="transparent")
         header.pack(fill="x", padx=20, pady=(15, 20))
 
         ctk.CTkLabel(
@@ -118,10 +111,7 @@ class TrackingView(ctk.CTkFrame):
 
     def create_apps_section(self):
 
-        header = ctk.CTkFrame(
-            self,
-            fg_color="transparent"
-        )
+        header = ctk.CTkFrame(self, fg_color="transparent")
         header.pack(fill="x", padx=20, pady=(20, 10))
 
         ctk.CTkLabel(
@@ -158,10 +148,6 @@ class TrackingView(ctk.CTkFrame):
 
         self.refresh_apps()
 
-    # ---------------------------------------------------------
-    # СПИСОК ОТСЛЕЖИВАЕМЫХ ПРОГРАММ
-    # ---------------------------------------------------------
-
     def refresh_apps(self):
 
         if not self.running:
@@ -169,6 +155,8 @@ class TrackingView(ctk.CTkFrame):
 
         for widget in self.apps_frame.winfo_children():
             widget.destroy()
+
+        self.app_cards.clear()
 
         apps = db.get_tracked_apps(
             user_id=self.user_id,
@@ -180,10 +168,6 @@ class TrackingView(ctk.CTkFrame):
             user_id=self.user_id,
             only_configured=True
         )
-
-        # get_daily_usage возвращает словарь:
-        # ключ — app_identifier, значение — данные программы.
-        usage_by_key = usage
 
         if not apps:
             ctk.CTkLabel(
@@ -199,18 +183,10 @@ class TrackingView(ctk.CTkFrame):
             return
 
         for app in apps:
-
-            app_usage = usage_by_key.get(
-                app["app_identifier"]
-            )
-
-            self.create_app_card(
-                app,
-                app_usage
-            )
+            app_usage = usage.get(app["app_identifier"], {})
+            self.create_app_card(app, app_usage)
 
     def create_app_card(self, app, usage):
-
         card = ctk.CTkFrame(
             self.apps_frame,
             fg_color=self.colors["panel"],
@@ -224,29 +200,20 @@ class TrackingView(ctk.CTkFrame):
         )
         top.pack(fill="x", padx=15, pady=(12, 5))
 
-        ctk.CTkLabel(
+        name_label = ctk.CTkLabel(
             top,
             text=app["display_name"],
             font=("Consolas", 17, "bold"),
             text_color=self.colors["white"]
-        ).pack(side="left")
-
-        state_text = (
-            "ВКЛЮЧЕНО"
-            if app["is_enabled"]
-            else "ОТКЛЮЧЕНО"
         )
+        name_label.pack(side="left")
 
-        ctk.CTkLabel(
+        state_label = ctk.CTkLabel(
             top,
-            text=state_text,
-            font=("Consolas", 11, "bold"),
-            text_color=(
-                "#70D69B"
-                if app["is_enabled"]
-                else "#FF7777"
-            )
-        ).pack(side="right")
+            text="",
+            font=("Consolas", 11, "bold")
+        )
+        state_label.pack(side="right")
 
         ctk.CTkLabel(
             card,
@@ -255,28 +222,13 @@ class TrackingView(ctk.CTkFrame):
             text_color=self.colors["muted"]
         ).pack(anchor="w", padx=15)
 
-        used_seconds = usage["seconds"] if usage else 0
-        limit_seconds = app["daily_limit_minutes"] * 60
-
-        percent = min(
-            used_seconds / limit_seconds * 100,
-            100
-        ) if limit_seconds > 0 else 0
-
         progress = ctk.CTkProgressBar(
             card,
             height=10,
             corner_radius=0,
-            progress_color=(
-                "#F05B72" if percent >= 100
-                else "#E9B44C" if percent >= 75
-                else self.colors["blue"]
-            ),
             fg_color=self.colors["background"]
         )
         progress.pack(fill="x", padx=15, pady=10)
-
-        progress.set(percent / 100)
 
         info = ctk.CTkFrame(
             card,
@@ -284,22 +236,21 @@ class TrackingView(ctk.CTkFrame):
         )
         info.pack(fill="x", padx=15, pady=(0, 10))
 
-        ctk.CTkLabel(
+        used_label = ctk.CTkLabel(
             info,
-            text=f"Использовано: {format_duration(used_seconds)}",
+            text="",
             font=("Consolas", 12),
             text_color=self.colors["white"]
-        ).pack(side="left")
+        )
+        used_label.pack(side="left")
 
-        ctk.CTkLabel(
+        limit_label = ctk.CTkLabel(
             info,
-            text=(
-                f"Лимит: {app['daily_limit_minutes']} мин. "
-                f"({percent:.0f}%)"
-            ),
+            text="",
             font=("Consolas", 12),
             text_color=self.colors["muted"]
-        ).pack(side="right")
+        )
+        limit_label.pack(side="right")
 
         buttons = ctk.CTkFrame(
             card,
@@ -316,7 +267,7 @@ class TrackingView(ctk.CTkFrame):
             fg_color=self.colors["blue"],
             hover_color=self.colors["blue_hover"],
             font=("Consolas", 11),
-            command=lambda: self.edit_limit(app)
+            command=lambda a=app: self.edit_limit(a)
         ).pack(side="left", padx=(0, 8))
 
         ctk.CTkButton(
@@ -328,12 +279,109 @@ class TrackingView(ctk.CTkFrame):
             fg_color="#45458C",
             hover_color="#5757A5",
             font=("Consolas", 11),
-            command=lambda: self.toggle_app(app)
+            command=lambda a=app: self.toggle_app(a)
         ).pack(side="left")
 
-    # ---------------------------------------------------------
-    # ДОБАВЛЕНИЕ ПРОГРАММЫ
-    # ---------------------------------------------------------
+        ctk.CTkButton(
+            buttons,
+            text="ПЕРЕИМЕНОВАТЬ",
+            width=145,
+            height=32,
+            corner_radius=0,
+            fg_color="#7655DB",
+            hover_color="#896BEB",
+            font=("Consolas", 11),
+            command=lambda a=app: self.rename_app(a)
+        ).pack(side="left", padx=(8, 8))
+
+        ctk.CTkButton(
+            buttons,
+            text="УДАЛИТЬ",
+            width=90,
+            height=32,
+            corner_radius=0,
+            fg_color="#B83F55",
+            hover_color="#D94D65",
+            font=("Consolas", 11),
+            command=lambda a=app: self.delete_app(a)
+        ).pack(side="left")
+
+        self.app_cards[app["id"]] = {
+            "used_label": used_label,
+            "limit_label": limit_label,
+            "progress": progress,
+            "state_label": state_label,
+            "app": app
+        }
+
+        self.update_single_app_card(
+            app,
+            usage.get("seconds", 0)
+        )
+
+    def update_single_app_card(self, app, used_seconds):
+
+        card = self.app_cards.get(app["id"])
+
+        if not card:
+            return
+
+        limit_seconds = app["daily_limit_minutes"] * 60
+
+        percent = min(
+            used_seconds / limit_seconds * 100,
+            100
+        ) if limit_seconds > 0 else 0
+
+        card["used_label"].configure(
+            text=f"Использовано: {format_duration(used_seconds)}"
+        )
+
+        card["limit_label"].configure(
+            text=(
+                f"Лимит: {app['daily_limit_minutes']} мин. "
+                f"({percent:.0f}%)"
+            )
+        )
+
+        card["progress"].set(percent / 100)
+
+        if percent >= 100:
+            progress_color = "#F05B72"
+        elif percent >= 75:
+            progress_color = "#E9B44C"
+        else:
+            progress_color = self.colors["blue"]
+
+        card["progress"].configure(
+            progress_color=progress_color
+        )
+
+        card["state_label"].configure(
+            text="ВКЛЮЧЕНО" if app["is_enabled"] else "ОТКЛЮЧЕНО",
+            text_color=(
+                "#70D69B"
+                if app["is_enabled"]
+                else "#FF7777"
+            )
+        )
+
+    def update_app_cards(self):
+        if not self.running:
+            return
+
+        totals = self.tracker.get_all()
+
+        for app_id, card in self.app_cards.items():
+            app = card["app"]
+            identifier = app["app_identifier"]
+
+            seconds = totals.get(identifier, 0)
+
+            self.update_single_app_card(
+                app,
+                seconds
+            )
 
     def add_app(self):
 
@@ -431,10 +479,7 @@ class TrackingView(ctk.CTkFrame):
             selected_app["info"] = options[value]
 
             name_entry.delete(0, "end")
-            name_entry.insert(
-                0,
-                options[value]["display_name"]
-            )
+            name_entry.insert(0, options[value]["display_name"])
 
             selected_path_label.configure(
                 text="Выбрана запущенная программа"
@@ -508,9 +553,7 @@ class TrackingView(ctk.CTkFrame):
             selected_process.set(identifier)
             menu.set(identifier)
 
-            selected_path_label.configure(
-                text=str(path)
-            )
+            selected_path_label.configure(text=str(path))
 
         ctk.CTkButton(
             dialog,
@@ -544,10 +587,7 @@ class TrackingView(ctk.CTkFrame):
         name_entry.pack()
 
         if available:
-            name_entry.insert(
-                0,
-                available[0]["display_name"]
-            )
+            name_entry.insert(0, available[0]["display_name"])
 
         ctk.CTkLabel(
             dialog,
@@ -647,9 +687,82 @@ class TrackingView(ctk.CTkFrame):
             command=save
         ).pack(pady=18)
 
-    # ---------------------------------------------------------
-    # ИЗМЕНЕНИЕ ЛИМИТА
-    # ---------------------------------------------------------
+    def rename_app(self, app):
+
+        dialog = ctk.CTkInputDialog(
+            text="Введи новое название программы:",
+            title="Переименовать программу"
+        )
+
+        new_name = dialog.get_input()
+
+        if new_name is None:
+            return
+
+        new_name = new_name.strip()
+
+        if not new_name:
+            messagebox.showerror(
+                "Ошибка",
+                "Название программы не может быть пустым."
+            )
+            return
+
+        try:
+            db.configure_tracked_app(
+                app_identifier=app["app_identifier"],
+                display_name=new_name,
+                daily_limit_minutes=app["daily_limit_minutes"],
+                user_id=self.user_id,
+                is_enabled=app["is_enabled"]
+            )
+
+            self.refresh_apps()
+
+        except Exception as error:
+            messagebox.showerror(
+                "Ошибка",
+                f"Не удалось переименовать программу:\n{error}"
+            )
+
+    def delete_app(self, app):
+
+        answer = messagebox.askyesno(
+            "Удаление программы",
+            (
+                f"Ты действительно хочешь удалить "
+                f"«{app['display_name']}»?\n\n"
+                "Это действие нельзя отменить."
+            )
+        )
+
+        if not answer:
+            return
+
+        try:
+            deleted = db.delete_tracked_app(
+                app_identifier=app["app_identifier"],
+                user_id=self.user_id
+            )
+
+            if deleted:
+                self.refresh_apps()
+
+                messagebox.showinfo(
+                    "Успешно",
+                    f"Программа «{app['display_name']}» удалена."
+                )
+            else:
+                messagebox.showerror(
+                    "Ошибка",
+                    "Программа не найдена в базе данных."
+                )
+
+        except Exception as error:
+            messagebox.showerror(
+                "Ошибка",
+                f"Не удалось удалить программу:\n{error}"
+            )
 
     def edit_limit(self, app):
 
@@ -685,9 +798,11 @@ class TrackingView(ctk.CTkFrame):
                 "Лимит должен быть положительным целым числом."
             )
 
-    # ---------------------------------------------------------
-    # ВКЛЮЧЕНИЕ / ОТКЛЮЧЕНИЕ ПРОГРАММЫ
-    # ---------------------------------------------------------
+        except Exception as error:
+            messagebox.showerror(
+                "Ошибка",
+                f"Не удалось изменить лимит:\n{error}"
+            )
 
     def toggle_app(self, app):
 
@@ -706,17 +821,7 @@ class TrackingView(ctk.CTkFrame):
                 f"Не удалось изменить состояние программы:\n{error}"
             )
 
-    # ---------------------------------------------------------
-    # ПОИСК ПОСЛЕДНЕЙ ПРОГРАММЫ
-    # ---------------------------------------------------------
-
     def get_last_used_app(self):
-
-        """
-        Возвращает последнюю использованную программу за сегодня.
-
-        Источник — сохранённые сеансы SQLite.
-        """
 
         saved_sessions = db.get_usage_sessions(
             date.today(),
@@ -733,97 +838,73 @@ class TrackingView(ctk.CTkFrame):
 
         return latest_session.get("app_identifier")
 
-    # ---------------------------------------------------------
-    # ОБНОВЛЕНИЕ ОТСЛЕЖИВАНИЯ
-    # ---------------------------------------------------------
-
     def update_tracking(self):
 
         if not self.running:
             return
 
         try:
-            # Получаем активное окно Windows.
             info = get_active_window()
-
-            # Обновляем время в трекере.
             self.tracker.tick(info)
-
-            # Получаем накопленное время всех программ.
             totals = self.tracker.get_all()
-
-            # Программа, которая активна прямо сейчас.
             current_key = self.tracker._current_key
-
             is_current = (
-                current_key is not None
-                and current_key in totals
+                    current_key is not None
+                    and current_key in totals
             )
-
-            # Если сейчас нет активной программы,
-            # находим последнюю использованную за сегодня.
             if not is_current:
                 current_key = self.get_last_used_app()
-
             if current_key and current_key in totals:
-
                 seconds = totals[current_key]
-
                 saved_data = self.tracker.sessions.get(
                     current_key,
                     {}
                 )
-
+                app_info = next(
+                    (
+                        card["app"]
+                        for card in self.app_cards.values()
+                        if card["app"]["app_identifier"] == current_key
+                    ),
+                    None
+                )
                 display_name = (
-                    saved_data.get("title")
-                    or current_key
+                    app_info["display_name"]
+                    if app_info
+                    else saved_data.get("process") or current_key
                 )
-
-                process_name = (
-                    saved_data.get("process")
-                    or current_key
-                )
-
+                process_name = saved_data.get("process") or current_key
                 self.current_app_label.configure(
                     text=display_name
                 )
-
                 self.current_process_label.configure(
                     text=f"Программа: {process_name}"
                 )
-
                 self.current_time_label.configure(
                     text=format_duration(seconds)
                 )
-
-                if is_current:
-                    self.current_info_label.configure(
-                        text="Время использования сегодня"
+                self.current_info_label.configure(
+                    text=(
+                        "Время использования сегодня"
+                        if is_current
+                        else "Последняя использованная программа сегодня"
                     )
-                else:
-                    self.current_info_label.configure(
-                        text="Последняя использованная программа сегодня"
-                    )
+                )
 
             else:
                 self.current_app_label.configure(
                     text="Пока нет данных"
                 )
-
                 self.current_process_label.configure(
                     text="Запусти отслеживаемую программу"
                 )
-
                 self.current_time_label.configure(
                     text="00:00:00"
                 )
-
                 self.current_info_label.configure(
                     text="Здесь появится последняя программа и её время"
                 )
-
-            # Обновляем карточки программ.
-            self.refresh_apps()
+            self.update_app_cards()
 
         except Exception as error:
             print("Ошибка отслеживания:", error)
@@ -833,10 +914,6 @@ class TrackingView(ctk.CTkFrame):
                 1000,
                 self.update_tracking
             )
-
-    # ---------------------------------------------------------
-    # ЗАКРЫТИЕ ВКЛАДКИ
-    # ---------------------------------------------------------
 
     def destroy(self):
 
@@ -854,7 +931,6 @@ class TrackingView(ctk.CTkFrame):
 
             self.after_id = None
 
-        # Закрываем текущий сеанс и сохраняем время.
         try:
             self.tracker.stop()
         except Exception as error:

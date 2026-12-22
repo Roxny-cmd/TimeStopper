@@ -232,6 +232,52 @@ def get_active_tracked_app_identifiers(user_id: int = None) -> set[str]:
     }
 
 
+def delete_tracked_app(app_identifier: str, user_id: int = None) -> bool:
+    """Удаляет программу и связанные с ней записи из базы данных."""
+
+    identifier = normalize_app_identifier(app_identifier)
+
+    db = get_session()
+    try:
+        app = db.query(TrackedApp).filter_by(
+            user_id=_owner(user_id),
+            app_identifier=identifier,
+        ).first()
+
+        if app is None:
+            return False
+
+        db.query(DailyUsage).filter_by(
+            tracked_app_id=app.id
+        ).delete(synchronize_session=False)
+
+        db.query(UsageSession).filter_by(
+            tracked_app_id=app.id
+        ).delete(synchronize_session=False)
+
+        db.query(DailyResult).filter_by(
+            user_id=_owner(user_id),
+            tracked_app_id=app.id
+        ).delete(synchronize_session=False)
+
+        db.query(NotificationEvent).filter_by(
+            user_id=_owner(user_id),
+            tracked_app_id=app.id
+        ).delete(synchronize_session=False)
+
+        db.delete(app)
+
+        db.commit()
+        return True
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        db.close()
+
+
 # ---------------------------------------------------------------------------
 # Использование времени
 # ---------------------------------------------------------------------------
