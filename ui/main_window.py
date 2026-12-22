@@ -5,6 +5,7 @@ from database.db import get_user
 
 from ui.dashboard import Dashboard
 from ui.settings_view import SettingsView
+from ui.tracking_view import TrackingView
 
 
 class MainWindow(ctk.CTk):
@@ -214,6 +215,20 @@ class MainWindow(ctk.CTk):
 
         elif page == "Настройки":
             SettingsView(
+                self.content,
+                colors=self.colors,
+                user_id=self.current_user_id
+            )
+
+        elif page == "Отслеживание":
+            TrackingView(
+                self.content,
+                colors=self.colors,
+                user_id=self.current_user_id
+            )
+
+        elif page == "Статистика":
+            StatisticsView(
                 self.content,
                 colors=self.colors,
                 user_id=self.current_user_id
