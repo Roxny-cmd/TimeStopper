@@ -197,3 +197,11 @@ logs/
 tmp/
 temp/
 .cache/
+
+# ===== DataBase =====
+.db
+.sqlite
+.sqlite3
+
+# ===== Sessions =====
+session.json
