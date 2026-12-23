@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-SESSION_FILE = Path(__file__).resolve().parent.parent / "session.json"
+SESSION_FILE = Path(__file__).resolve().parent.parent / ".session.json"
 
 
 def save_session(user_id):
