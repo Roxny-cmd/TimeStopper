@@ -43,13 +43,14 @@ def collect_pending_notifications(
         used_seconds = row['used_seconds']
 
         for threshold in thresholds_for(used_seconds, limit_seconds):
-            is_new = db.record_notification_event(
+            already_registered = db.has_notification_event(
                 tracked_app_id=row['tracked_app_id'],
                 target_date=moment,
                 threshold_percent=threshold,
                 user_id=user_id,
             )
-            if not is_new:
+
+            if already_registered:
                 continue
 
             pending.append({
@@ -59,6 +60,7 @@ def collect_pending_notifications(
                 'threshold_percent': threshold,
                 'used_seconds': used_seconds,
                 'limit_seconds': limit_seconds,
+                'target_date': moment,
                 'title': _title(row['display_name'], threshold),
                 'message': _message(row['display_name'], threshold, row),
             })

@@ -232,6 +232,52 @@ def get_active_tracked_app_identifiers(user_id: int = None) -> set[str]:
     }
 
 
+def delete_tracked_app(app_identifier: str, user_id: int = None) -> bool:
+    """Удаляет программу и связанные с ней записи из базы данных."""
+
+    identifier = normalize_app_identifier(app_identifier)
+
+    db = get_session()
+    try:
+        app = db.query(TrackedApp).filter_by(
+            user_id=_owner(user_id),
+            app_identifier=identifier,
+        ).first()
+
+        if app is None:
+            return False
+
+        db.query(DailyUsage).filter_by(
+            tracked_app_id=app.id
+        ).delete(synchronize_session=False)
+
+        db.query(UsageSession).filter_by(
+            tracked_app_id=app.id
+        ).delete(synchronize_session=False)
+
+        db.query(DailyResult).filter_by(
+            user_id=_owner(user_id),
+            tracked_app_id=app.id
+        ).delete(synchronize_session=False)
+
+        db.query(NotificationEvent).filter_by(
+            user_id=_owner(user_id),
+            tracked_app_id=app.id
+        ).delete(synchronize_session=False)
+
+        db.delete(app)
+
+        db.commit()
+        return True
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        db.close()
+
+
 # ---------------------------------------------------------------------------
 # Использование времени
 # ---------------------------------------------------------------------------
@@ -871,6 +917,27 @@ def record_notification_event(
     finally:
         db.close()
 
+def has_notification_event(
+    tracked_app_id: int,
+    target_date: date,
+    threshold_percent: int,
+    user_id: int = None,
+) -> bool:
+    """Проверяет, зарегистрировано ли уже уведомление."""
+    owner_id = _owner(user_id)
+
+    session = get_session()
+    try:
+        exists = session.query(NotificationEvent).filter_by(
+            user_id=owner_id,
+            tracked_app_id=tracked_app_id,
+            date=target_date,
+            threshold_percent=threshold_percent,
+        ).first()
+
+        return exists is not None
+    finally:
+        session.close()
 
 # ---------------------------------------------------------------------------
 # Статистика

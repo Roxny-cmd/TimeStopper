@@ -13,6 +13,7 @@ from database import db
 from services import day_results, notifications, points, rewards, statistics
 from services.daily_reset import ActiveTimeTracker, format_duration
 from services.desktop_tracker import get_active_window
+from ui.main_window import MainWindow
 
 
 STATUS_INTERVAL = 5.0
@@ -131,7 +132,15 @@ def main(argv=None) -> int:
         print(f"Баланс: {points.get_balance()}")
         return 0
 
+    if "--app" in argv:
+        bootstrap()
+
+        app = MainWindow()
+        app.mainloop()
+        return 0
+
     run()
+
     return 0
 
 
