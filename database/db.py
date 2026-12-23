@@ -917,6 +917,27 @@ def record_notification_event(
     finally:
         db.close()
 
+def has_notification_event(
+    tracked_app_id: int,
+    target_date: date,
+    threshold_percent: int,
+    user_id: int = None,
+) -> bool:
+    """Проверяет, зарегистрировано ли уже уведомление."""
+    owner_id = _owner(user_id)
+
+    session = get_session()
+    try:
+        exists = session.query(NotificationEvent).filter_by(
+            user_id=owner_id,
+            tracked_app_id=tracked_app_id,
+            date=target_date,
+            threshold_percent=threshold_percent,
+        ).first()
+
+        return exists is not None
+    finally:
+        session.close()
 
 # ---------------------------------------------------------------------------
 # Статистика
