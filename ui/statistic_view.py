@@ -40,9 +40,7 @@ class StatisticsView(ctk.CTkFrame):
         self.refresh_statistics()
         self.schedule_refresh()
 
-    # ---------------------------------------------------------
-    # ЦВЕТА И ТЕМА
-    # ---------------------------------------------------------
+    # Цвета и тема
 
     def get_color(self, name, fallback):
         return self.colors.get(name, fallback)
@@ -70,9 +68,7 @@ class StatisticsView(ctk.CTkFrame):
             "hover": "#34345F",
         }
 
-    # ---------------------------------------------------------
-    # АВТОМАТИЧЕСКОЕ ОБНОВЛЕНИЕ
-    # ---------------------------------------------------------
+    # Автоматическое обновление
 
     def schedule_refresh(self):
         if self.is_destroyed:
@@ -109,9 +105,7 @@ class StatisticsView(ctk.CTkFrame):
 
         super().destroy()
 
-    # ---------------------------------------------------------
-    # ИНТЕРФЕЙС
-    # ---------------------------------------------------------
+    # Интерфейс
 
     def create_interface(self):
         self.scroll_frame = ctk.CTkFrame(
@@ -197,9 +191,7 @@ class StatisticsView(ctk.CTkFrame):
         )
         self.period_label.pack(anchor="e", pady=(5, 0))
 
-    # ---------------------------------------------------------
-    # СЕКЦИИ И КАРТОЧКИ
-    # ---------------------------------------------------------
+    # Секции и карточки
 
     def create_section(self, title):
         section = ctk.CTkFrame(
@@ -294,9 +286,7 @@ class StatisticsView(ctk.CTkFrame):
 
         return value_label
 
-    # ---------------------------------------------------------
-    # ОБЩАЯ СТАТИСТИКА
-    # ---------------------------------------------------------
+    # Общая статистика
 
     def create_general_section(self):
         self.general_section = self.create_section(
@@ -342,9 +332,7 @@ class StatisticsView(ctk.CTkFrame):
             columns=4,
         )
 
-    # ---------------------------------------------------------
-    # СОБЛЮДЕНИЕ ЛИМИТОВ
-    # ---------------------------------------------------------
+    # Соблюдение лимитов
 
     def create_limits_section(self):
         self.limits_section = self.create_section(
@@ -382,9 +370,7 @@ class StatisticsView(ctk.CTkFrame):
             columns=3,
         )
 
-    # ---------------------------------------------------------
-    # СТАТИСТИКА ПРОГРАММЫ
-    # ---------------------------------------------------------
+    # Статистика программы
 
     def create_app_section(self):
         self.app_section = self.create_section(
@@ -481,9 +467,7 @@ class StatisticsView(ctk.CTkFrame):
             columns=3,
         )
 
-    # ---------------------------------------------------------
-    # ПЕРИОДЫ
-    # ---------------------------------------------------------
+    # Периоды
 
     def change_period(self, selected_period):
         if selected_period not in self.PERIODS:
@@ -513,9 +497,7 @@ class StatisticsView(ctk.CTkFrame):
 
         return start, end
 
-    # ---------------------------------------------------------
-    # ОБНОВЛЕНИЕ СТАТИСТИКИ
-    # ---------------------------------------------------------
+    # Обновление статистики
 
     def refresh_statistics(self):
         self.period_start, self.period_end = self.get_period_dates()
@@ -605,9 +587,7 @@ class StatisticsView(ctk.CTkFrame):
         except Exception as error:
             print(f"Ошибка общей статистики: {error}")
 
-    # ---------------------------------------------------------
-    # ТЕКУЩЕЕ ИСПОЛЬЗОВАНИЕ СЕГОДНЯ
-    # ---------------------------------------------------------
+    # Текущее использование сегодня
 
     def get_today_live_results(self):
         today = date.today()
@@ -640,9 +620,7 @@ class StatisticsView(ctk.CTkFrame):
 
         return live_results
 
-    # ---------------------------------------------------------
-    # РЕЗУЛЬТАТЫ СОБЛЮДЕНИЯ ЛИМИТОВ
-    # ---------------------------------------------------------
+    # Результаты сбросов лимитов
 
     def refresh_limit_statistics(self):
         try:
@@ -654,8 +632,6 @@ class StatisticsView(ctk.CTkFrame):
 
             today = date.today()
 
-            # Убираем сегодняшний сохранённый результат,
-            # чтобы не учитывать его дважды.
             results = [
                 row for row in results
                 if self.normalize_date(row.get("date")) != today
@@ -673,7 +649,6 @@ class StatisticsView(ctk.CTkFrame):
                 elif result == config.DAILY_RESULT_EXCEEDED:
                     failed_count += 1
 
-            # Добавляем актуальное состояние сегодняшнего дня.
             if self.period_start <= today <= self.period_end:
                 live_results = self.get_today_live_results()
             else:
@@ -708,9 +683,7 @@ class StatisticsView(ctk.CTkFrame):
         except Exception as error:
             print(f"Ошибка статистики лимитов: {error}")
 
-    # ---------------------------------------------------------
-    # СПИСОК ПРОГРАММ
-    # ---------------------------------------------------------
+    # Список программ
 
     def refresh_app_list(self):
         try:
@@ -771,9 +744,7 @@ class StatisticsView(ctk.CTkFrame):
         self.selected_app_identifier = identifier
         self.refresh_selected_app_statistics()
 
-    # ---------------------------------------------------------
-    # СТАТИСТИКА ВЫБРАННОЙ ПРОГРАММЫ
-    # ---------------------------------------------------------
+    # Статистика выбранной программы
 
     def refresh_selected_app_statistics(self):
         if not self.selected_app_identifier:
@@ -912,9 +883,7 @@ class StatisticsView(ctk.CTkFrame):
         except Exception as error:
             print(f"Ошибка статистики программы: {error}")
 
-    # ---------------------------------------------------------
-    # ПУСТАЯ СТАТИСТИКА
-    # ---------------------------------------------------------
+    # Пустая статистика
 
     def show_empty_app_statistics(self):
         for key in ("total", "average"):
@@ -923,9 +892,7 @@ class StatisticsView(ctk.CTkFrame):
         for key in ("limit", "success", "failed", "percent"):
             self.app_labels[key].configure(text="—")
 
-    # ---------------------------------------------------------
-    # ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ
-    # ---------------------------------------------------------
+    # Вспомогательные методы
 
     @staticmethod
     def normalize_date(value):

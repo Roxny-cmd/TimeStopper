@@ -18,7 +18,6 @@ class SettingsView(ctk.CTkFrame):
         self.user_id = user_id
         self.user = get_user(user_id)
 
-        # Цвета полей в зависимости от темы
         main_window = self.winfo_toplevel()
 
         if main_window.current_theme == "dark":

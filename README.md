@@ -28,6 +28,7 @@ python main.py              # трекер с выводом состояния 
 python main.py --init-db    # создать базу и применить миграции
 python main.py --finalize-day  # рассчитать вчерашний день
 python main.py --stats      # статистика за неделю
+python main.py --app        #запуск gui приложения для отслеживания
 ```
 
 ### Тесты
