@@ -21,6 +21,22 @@ TimeQuest — desktop-приложение для Windows, предназнач�
 Управление целями и просмотр данных выполняются через функции пакета `services`
 и консольные команды.
 
+### Клонирование репозитория
+```bash
+git clone https://github.com/Roxny-cmd/TimeStopper.git
+```
+
+### Создание виртуального окружения
+```bash
+python -m venv .venv
+```
+Активация Windows `.venv\Scripts\activate`
+
+### Установка зависимостей
+```bash
+pip install -r requirements.txt
+```
+
 ### Запуск
 
 ```bash
