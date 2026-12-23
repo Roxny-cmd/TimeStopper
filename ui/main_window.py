@@ -1,16 +1,30 @@
 import customtkinter as ctk
 
+from database import db
 from services.sessions import save_session, load_session, clear_session
 from database.db import get_user
+from services.daily_reset import ActiveTimeTracker
+from services.desktop_tracker import get_active_window
+from services.notifications import format_notification
+import config
 
 from ui.dashboard import Dashboard
 from ui.settings_view import SettingsView
 from ui.tracking_view import TrackingView
-
+from ui.statistic_view import StatisticsView
 
 class MainWindow(ctk.CTk):
     def __init__(self):
         super().__init__()
+
+        self.tracker = None
+        self.tracker_after_id = None
+        self.is_closing = False
+
+        self.protocol(
+            "WM_DELETE_WINDOW",
+            self.close_app
+        )
 
         self.title("TimeQuest")
         self.geometry("1450x900")
@@ -206,29 +220,32 @@ class MainWindow(ctk.CTk):
         for widget in self.content.winfo_children():
             widget.destroy()
 
+        view = None
+
         if page == "Главная":
-            Dashboard(
+            view = Dashboard(
                 self.content,
                 colors=self.colors,
                 user_id=self.current_user_id
             )
 
         elif page == "Настройки":
-            SettingsView(
+            view = SettingsView(
                 self.content,
                 colors=self.colors,
                 user_id=self.current_user_id
             )
 
         elif page == "Отслеживание":
-            TrackingView(
+            view = TrackingView(
                 self.content,
                 colors=self.colors,
-                user_id=self.current_user_id
+                user_id=self.current_user_id,
+                tracker=self.tracker
             )
 
         elif page == "Статистика":
-            StatisticsView(
+            view = StatisticsView(
                 self.content,
                 colors=self.colors,
                 user_id=self.current_user_id
@@ -263,6 +280,10 @@ class MainWindow(ctk.CTk):
                 font=("Consolas", 32, "bold"),
                 text_color=self.colors["white"]
             ).pack(expand=True)
+
+        if view is not None:
+            view.pack(fill="both", expand=True)
+            self.update_idletasks()
 
     def change_theme(self, theme):
         if theme not in ("dark", "light"):
@@ -318,6 +339,7 @@ class MainWindow(ctk.CTk):
 
     def open_dashboard(self, user_id):
         self.current_user_id = user_id
+        self.start_tracker()
 
         save_session(user_id)
 
@@ -329,5 +351,93 @@ class MainWindow(ctk.CTk):
         self.show_page("Главная")
 
     def logout(self):
+        self.stop_tracker()
         clear_session()
         self.show_auth("login")
+
+    def start_tracker(self):
+
+        if self.tracker is not None:
+            return
+
+        if self.current_user_id is None:
+            return
+
+        self.tracker = ActiveTimeTracker(
+            user_id=self.current_user_id,
+            on_notification=self.show_system_notification
+        )
+
+        self.tracking_loop()
+
+    def tracking_loop(self):
+
+        if self.is_closing or self.tracker is None:
+            return
+
+        try:
+            info = get_active_window()
+            self.tracker.tick(info)
+
+        except Exception as error:
+            print(f"Ошибка отслеживания: {error}")
+
+        self.tracker_after_id = self.after(
+            int(config.POLL_INTERVAL * 1000),
+            self.tracking_loop
+        )
+
+    def stop_tracker(self):
+
+        if self.tracker_after_id is not None:
+            try:
+                self.after_cancel(self.tracker_after_id)
+            except Exception:
+                pass
+
+            self.tracker_after_id = None
+
+        if self.tracker is not None:
+            try:
+                self.tracker.stop()
+            except Exception as error:
+                print(f"Ошибка остановки трекера: {error}")
+
+            self.tracker = None
+
+    def show_system_notification(self, notification):
+        try:
+            from plyer import notification as windows_notification
+
+            windows_notification.notify(
+                title=notification["title"],
+                message=notification["message"],
+                app_name="TimeQuest",
+                timeout=10
+            )
+            db.record_notification_event(
+                tracked_app_id=notification["tracked_app_id"],
+                target_date=notification["target_date"],
+                threshold_percent=notification["threshold_percent"],
+                user_id=self.current_user_id,
+            )
+
+
+        except Exception as error:
+            print(
+                f"Ошибка отправки уведомления "
+                f"{notification['display_name']}: {error}"
+            )
+            print(format_notification(notification))
+            raise
+
+    def close_app(self):
+
+        if self.is_closing:
+            return
+
+        self.is_closing = True
+
+        self.stop_tracker()
+
+        self.destroy()

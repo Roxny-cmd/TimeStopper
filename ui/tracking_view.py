@@ -6,13 +6,12 @@ from datetime import date
 import config
 from database import db
 from services.programs import list_running_processes
-from services.desktop_tracker import get_active_window
-from services.daily_reset import ActiveTimeTracker, format_duration
+from services.daily_reset import format_duration
 
 
 class TrackingView(ctk.CTkFrame):
 
-    def __init__(self, parent, colors, user_id=None):
+    def __init__(self, parent, colors, user_id=None, tracker=None):
         super().__init__(
             parent,
             fg_color="transparent",
@@ -21,12 +20,9 @@ class TrackingView(ctk.CTkFrame):
 
         self.colors = colors
         self.user_id = user_id
-
-        self.tracker = ActiveTimeTracker(user_id=user_id)
+        self.tracker = tracker
 
         self.running = True
-        self.after_id = None
-
         self.app_cards = {}
 
         self.pack(fill="both", expand=True)
@@ -137,8 +133,12 @@ class TrackingView(ctk.CTkFrame):
         self.apps_frame = ctk.CTkScrollableFrame(
             self,
             fg_color="transparent",
-            corner_radius=0
+            corner_radius=0,
+            scrollbar_button_color=self.colors["purple"],
+            scrollbar_button_hover_color=self.colors["blue_hover"],
+            scrollbar_fg_color=self.colors["background"]
         )
+
         self.apps_frame.pack(
             fill="both",
             expand=True,
@@ -162,6 +162,8 @@ class TrackingView(ctk.CTkFrame):
             user_id=self.user_id,
             only_active=False
         )
+
+        apps = sorted(apps, key=lambda app: app["id"], reverse=True)
 
         usage = db.get_daily_usage(
             date.today(),
@@ -187,6 +189,7 @@ class TrackingView(ctk.CTkFrame):
             self.create_app_card(app, app_usage)
 
     def create_app_card(self, app, usage):
+
         card = ctk.CTkFrame(
             self.apps_frame,
             fg_color=self.colors["panel"],
@@ -367,7 +370,8 @@ class TrackingView(ctk.CTkFrame):
         )
 
     def update_app_cards(self):
-        if not self.running:
+
+        if not self.running or self.tracker is None:
             return
 
         totals = self.tracker.get_all()
@@ -843,23 +847,33 @@ class TrackingView(ctk.CTkFrame):
         if not self.running:
             return
 
+        if self.tracker is None:
+            self.current_app_label.configure(
+                text="Трекер не запущен"
+            )
+            return
+
         try:
-            info = get_active_window()
-            self.tracker.tick(info)
             totals = self.tracker.get_all()
             current_key = self.tracker._current_key
+
             is_current = (
-                    current_key is not None
-                    and current_key in totals
+                current_key is not None
+                and current_key in totals
             )
+
             if not is_current:
                 current_key = self.get_last_used_app()
+
             if current_key and current_key in totals:
+
                 seconds = totals[current_key]
+
                 saved_data = self.tracker.sessions.get(
                     current_key,
                     {}
                 )
+
                 app_info = next(
                     (
                         card["app"]
@@ -868,21 +882,29 @@ class TrackingView(ctk.CTkFrame):
                     ),
                     None
                 )
+
                 display_name = (
                     app_info["display_name"]
                     if app_info
-                    else saved_data.get("process") or current_key
+                    else saved_data.get("title") or current_key
                 )
-                process_name = saved_data.get("process") or current_key
+
+                process_name = (
+                    saved_data.get("process") or current_key
+                )
+
                 self.current_app_label.configure(
                     text=display_name
                 )
+
                 self.current_process_label.configure(
                     text=f"Программа: {process_name}"
                 )
+
                 self.current_time_label.configure(
                     text=format_duration(seconds)
                 )
+
                 self.current_info_label.configure(
                     text=(
                         "Время использования сегодня"
@@ -892,48 +914,32 @@ class TrackingView(ctk.CTkFrame):
                 )
 
             else:
+
                 self.current_app_label.configure(
                     text="Пока нет данных"
                 )
+
                 self.current_process_label.configure(
                     text="Запусти отслеживаемую программу"
                 )
+
                 self.current_time_label.configure(
                     text="00:00:00"
                 )
+
                 self.current_info_label.configure(
                     text="Здесь появится последняя программа и её время"
                 )
+
             self.update_app_cards()
 
         except Exception as error:
-            print("Ошибка отслеживания:", error)
+            print("Ошибка обновления интерфейса:", error)
 
         if self.running:
-            self.after_id = self.after(
-                1000,
-                self.update_tracking
-            )
+            self.after(1000, self.update_tracking)
 
     def destroy(self):
 
-        if not self.running:
-            super().destroy()
-            return
-
         self.running = False
-
-        if self.after_id is not None:
-            try:
-                self.after_cancel(self.after_id)
-            except Exception:
-                pass
-
-            self.after_id = None
-
-        try:
-            self.tracker.stop()
-        except Exception as error:
-            print("Ошибка сохранения времени:", error)
-
         super().destroy()

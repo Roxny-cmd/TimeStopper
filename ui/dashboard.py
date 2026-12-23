@@ -1,4 +1,3 @@
-
 from database.db import *
 import customtkinter as ctk
 from datetime import datetime
@@ -138,7 +137,7 @@ class Dashboard(ctk.CTkFrame):
 
         ctk.CTkLabel(
             greeting,
-            text=f"Привет, {self.user['username']}!",
+            text=f"Привет, {self.user['username']}",
             font=("Consolas", 45, "bold"),
             text_color=self.colors["white"]
         ).pack(anchor="w")
@@ -184,6 +183,17 @@ class Dashboard(ctk.CTkFrame):
 
         update_datetime()
 
+    def format_duration(self, seconds):
+        seconds = max(0, int(seconds or 0))
+
+        hours = seconds // 3600
+        minutes = (seconds % 3600) // 60
+
+        if hours:
+            return f"{hours} ч {minutes} мин"
+
+        return f"{minutes} мин"
+
     # Карточки статистики
 
     def create_statistics(self):
@@ -198,10 +208,19 @@ class Dashboard(ctk.CTkFrame):
             padx=5
         )
 
+        daily_summary = get_daily_summary(date.today(),self.user_id)
+
+        total_today = sum(
+            item.get("used_seconds", 0)
+            for item in daily_summary
+        )
+
+        result_today = self.format_duration(total_today)
+
         stats = [
             ("БАЛЛЫ", f"{get_balance(self.user_id)}", "text"),
-            ("СЕГОДНЯ", "-", "text"),
-            ("ПРОГРАММЫ", "-", "text"),
+            ("СЕГОДНЯ", f"{result_today}", "text"),
+            ("ПРОГРАММЫ", f"{len(get_tracked_apps(self.user_id))}", "text"),
         ]
 
         for row, (title, value, subtitle) in enumerate(stats):
