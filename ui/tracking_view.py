@@ -7,6 +7,7 @@ import config
 from database import db
 from services.programs import list_running_processes
 from services.daily_reset import format_duration
+from utils.helpers import calculate_time
 
 
 class TrackingView(ctk.CTkFrame):
@@ -130,6 +131,19 @@ class TrackingView(ctk.CTkFrame):
             command=self.add_app
         ).pack(side="right")
 
+        ctk.CTkButton(
+            header,
+            text="КОНВЕРТЕР ВРЕМЕНИ",
+            width=190,
+            height=38,
+            fg_color=self.colors["purple"],
+            hover_color=self.colors["blue_hover"],
+            text_color="#FFFFFF",
+            corner_radius=0,
+            font=("Consolas", 12, "bold"),
+            command=self.open_time_converter
+        ).pack(side="right", padx=(0, 10))
+
         self.apps_frame = ctk.CTkScrollableFrame(
             self,
             fg_color="transparent",
@@ -147,6 +161,103 @@ class TrackingView(ctk.CTkFrame):
         )
 
         self.refresh_apps()
+
+    def open_time_converter(self):
+
+        dialog = ctk.CTkToplevel(self)
+
+        dialog.title("Конвертер времени")
+        dialog.geometry("420x300")
+        dialog.resizable(False, False)
+
+        dialog.configure(
+            fg_color=self.colors["background"]
+        )
+
+        dialog.transient(self.winfo_toplevel())
+        dialog.grab_set()
+
+        ctk.CTkLabel(
+            dialog,
+            text="КОНВЕРТЕР ВРЕМЕНИ",
+            font=("Consolas", 22, "bold"),
+            text_color=self.colors["white"]
+        ).pack(pady=(25, 20))
+
+        time_entry = ctk.CTkEntry(
+            dialog,
+            width=300,
+            height=42,
+            corner_radius=0,
+            fg_color=self.colors["panel"],
+            border_color=self.colors["purple"],
+            text_color=self.colors["white"],
+            font=("Consolas", 16),
+            placeholder_text="Введи значение"
+        )
+        time_entry.pack()
+
+        unit_menu = ctk.CTkOptionMenu(
+            dialog,
+            values=["Минуты", "Часы"],
+            width=300,
+            height=40,
+            corner_radius=0,
+            fg_color=self.colors["blue"],
+            button_color=self.colors["blue"],
+            button_hover_color=self.colors["blue_hover"],
+            font=("Consolas", 16)
+        )
+        unit_menu.pack(pady=(18, 0))
+
+        result_label = ctk.CTkLabel(
+            dialog,
+            text="Результат",
+            font=("Consolas", 16, "bold"),
+            text_color=self.colors["purple"]
+        )
+        result_label.pack(pady=(10, 10))
+
+        def convert():
+
+            value = time_entry.get().strip().replace(",", ".")
+
+            try:
+                number = float(value)
+
+                if number <= 0:
+                    raise ValueError
+
+            except ValueError:
+                messagebox.showerror(
+                    "Ошибка",
+                    "Введи положительное число.",
+                    parent=dialog
+                )
+                return
+
+            unit = unit_menu.get()
+
+            if unit == "Минуты":
+                result = calculate_time("minutes", number)
+                result_label.configure(text=f"{result:.2f} часа")
+            else:
+                result = calculate_time("hours", number)
+                result_label.configure(text=f"{result:.2f} минут")
+
+        ctk.CTkButton(
+            dialog,
+            text="ПЕРЕВЕСТИ",
+            width=300,
+            height=42,
+            corner_radius=0,
+            fg_color=self.colors["purple"],
+            hover_color=self.colors["blue_hover"],
+            font=("Consolas", 14, "bold"),
+            command=convert
+        ).pack(pady=(5, 15))
+
+        time_entry.focus()
 
     def refresh_apps(self):
 
